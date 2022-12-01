@@ -236,13 +236,19 @@ BOOL getUidfromRecvId()
     guint loopvar = 0;
     gchar **tokens = g_strsplit_set(bcastMacaddress, "':''\n'", -1);
     guint toklength = g_strv_length(tokens);
+
+    if (toklength > 0) {
+        g_string_printf(recv_id, "ebf5a0a0-1dd1-11b2-a90f-%s", g_strstrip(tokens[loopvar++]));
+        result = TRUE;
+    }
     while (loopvar < toklength)
     {
-        g_string_printf(recv_id, "ebf5a0a0-1dd1-11b2-a90f-%s%s%s%s%s%s", g_strstrip(tokens[loopvar]), g_strstrip(tokens[loopvar + 1]),g_strstrip(tokens[loopvar + 2]),g_strstrip(tokens[loopvar + 3]),g_strstrip(tokens[loopvar + 4]),g_strstrip(tokens[loopvar + 5]));
-        g_message("getUidfromRecvId: recvId: %s", recv_id->str);
-        result = TRUE;
-        break;
+        g_string_append(recv_id, g_strstrip(tokens[loopvar++]));
     }
+    if(result == TRUE)
+        g_message("getUidfromRecvId: recvId: %s", recv_id->str);
+    else
+        g_message("%s: toklength is %u" ,__FUNCTION__, toklength);
     g_strfreev(tokens);
     return result;
 }
