@@ -1259,12 +1259,12 @@ BOOL getBcastMacAddress(char *outValue)
 BOOL getGatewayStbIp(char *outValue)
 {
     BOOL result = FALSE;
-    errno_t rc       = -1;
     if ((!check_null(gwystbip->str)) || (!check_null(outValue))) {
         g_message("getGatewayStbIp : NULL string !");
         return result;
     }
 #ifndef CLIENT_XCAL_SERVER
+    errno_t rc       = -1;
     if (check_empty(gwystbip->str)) {
         rc = strcpy_s(outValue,MAX_OUTVALUE,gwystbip->str);
         if(rc == EOK)
@@ -1294,12 +1294,12 @@ BOOL getGatewayStbIp(char *outValue)
 BOOL getGatewayIpv6(char *outValue)
 {
     BOOL result = FALSE;
-    errno_t rc       = -1;
     if ((!check_null(gwyipv6->str)) || (!check_null(outValue))) {
         g_message("getGatewayIpv6 : NULL string !");
         return result;
     }
 #ifndef CLIENT_XCAL_SERVER
+    errno_t rc       = -1;
     if (check_empty(gwyipv6->str)) {
          rc = strcpy_s(outValue,MAX_OUTVALUE,gwyipv6->str);
          if(rc == EOK)
@@ -1409,12 +1409,12 @@ BOOL getBuildVersion(char *outValue)
 BOOL getHostMacAddress(char *outValue)
 {
     BOOL result = FALSE;
-    errno_t rc = -1;
     if (!(check_null(hostmacaddress->str)) || (!check_null(outValue))) {
         g_message("getHostMacAddress : NULL string !");
         return result;
     }
 #ifndef CLIENT_XCAL_SERVER
+    errno_t rc = -1;
     if (devConf->hostMacIf != NULL) {
         const gchar *hostmac = (gchar *)getmacaddress(devConf->hostMacIf);
         if (hostmac) {
@@ -1980,8 +1980,8 @@ BOOL getLogFile(char *outValue)
 BOOL getEstbMacAddr(char *outValue)
 {
     BOOL result = FALSE;
-     errno_t rc       = -1;
 #ifndef CLIENT_XCAL_SERVER
+    errno_t rc       = -1;
     if ((!check_null(devConf->hostMacIf)) || (!check_null(outValue))) {
         g_message("getEstbMacAddr : NULL string !");
         return result;
@@ -2912,6 +2912,7 @@ BOOL parseipv6prefix(void)
 * If /opt/vidiPathEnabled does not exist, indicates VidiPath is NOT enabled.
 * If /opt/vidiPathEnabled exists, VidiPath is enabled.
 */
+#ifndef CLIENT_XCAL_SERVER
 #define VIDIPATH_FLAG "/opt/vidiPathEnabled"
 static int isVidiPathEnabled()
 {
@@ -2919,6 +2920,7 @@ static int isVidiPathEnabled()
         return 1; //vidipath enabled
     return 0;     //vidipath not enabled
 }
+#endif
 /**
  * @brief This function is used to retrieve the data from the device configuration file
  *

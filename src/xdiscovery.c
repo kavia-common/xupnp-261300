@@ -131,7 +131,9 @@ static void xupnp_tls_interaction_init (XupnpTlsInteraction *interaction);
 static void xupnp_tls_interaction_class_init (XupnpTlsInteractionClass *xupnpClass);
 static gboolean getAccountId(char *outValue);
 static gboolean update_gwylist(GwyDeviceData* gwydata);
-
+#ifdef USE_XUPNP_TZ_UPDATE
+void broadcastTimeZoneChange(GwyDeviceData *gwdata);
+#endif
 GType xupnp_tls_interaction_get_type (void);
 G_DEFINE_TYPE (XupnpTlsInteraction, xupnp_tls_interaction, G_TYPE_TLS_INTERACTION);
 
