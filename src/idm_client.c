@@ -245,10 +245,26 @@ xupnp_tls_interaction_request_certificate (GTlsInteraction              *interac
           return  G_TLS_INTERACTION_FAILED;
        }
 
+        if((access(certFile,F_OK ) != 0) || (access(keyFile,F_OK ) != 0)) {
+
+          g_message(" Certificate or Key file does not exist");
+          return  G_TLS_INTERACTION_FAILED;
+       }
+
        cert = g_tls_certificate_new_from_files (certFile,
                                                 keyFile,
                                                 &xupnp_error);
-       g_assert_no_error (xupnp_error);
+       if(cert == NULL) {
+       
+          g_message("Certificate creation failed from cert and key files");
+
+          if(xupnp_error != NULL) {
+          
+            g_message("Failure reason for certificate creation: %s\n", xupnp_error->message );
+            g_clear_error(&xupnp_error);
+          }
+          return  G_TLS_INTERACTION_FAILED;
+       }
 
        g_tls_connection_set_certificate (connection, cert);
        g_object_unref (cert);
