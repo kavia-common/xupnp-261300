@@ -1014,17 +1014,19 @@ BOOL getIpSubnet(char *outValue)
         return result;
     }
     FILE *fp = NULL;
+    char line[1024] = {0};
   
     if(!(fp = v_secure_popen("r", "ip -4 route show dev "PRIVATE_LAN_BRIDGE " | grep -v "LINK_LOCAL_ADDR " | grep src | awk '{print $1}'")))
     {
-           return result;
+        return result;
     }
 
-    while(fgets(outValue, sizeof(MAX_OUTVALUE), fp)!=NULL)
+    if (fgets(line, sizeof(line), fp) != NULL)
     {
-        size_t len = strlen(outValue);
-        if (len > 0 && outValue[len-1] == '\n') {
-            outValue[len-1] = '\0';
+        char *token = strtok(line, "\n");
+        if (token)
+        {
+           snprintf(outValue, MAX_OUTVALUE, "%s", token);
         }
     }
 
