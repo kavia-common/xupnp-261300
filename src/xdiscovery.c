@@ -4317,7 +4317,11 @@ gchar *getmacaddress(const gchar *ifname)
     int fd;
     struct ifreq ifr;
     unsigned char *mac;
-    GString *data = g_string_new(NULL);
+    GString *data = g_string_new("00:00:00:00:00:00");
+
+    if(data == NULL || ifname == NULL)
+        return NULL;
+
     fd = socket(AF_INET, SOCK_DGRAM, 0);
     if (fd < 0) {
         g_message("socket failed\n");
@@ -4329,6 +4333,8 @@ gchar *getmacaddress(const gchar *ifname)
     if(ioctl(fd, SIOCGIFHWADDR, &ifr) < 0 )
     {
        g_message(" ioctl is failed\n");
+       close(fd); 
+       return data->str;
     }
     close(fd);   //CID:18597 , 158830- negative returns
     mac = (unsigned char *)ifr.ifr_hwaddr.sa_data;
