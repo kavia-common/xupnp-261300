@@ -21,7 +21,7 @@ Description=A Upnp service path file
 DefaultDependencies=false
 
 [Path]
-PathExists=/tmp/start_xupnp
+PathChanged=/tmp/start_xupnp
 Unit=xupnp.service
 
 [Install]
