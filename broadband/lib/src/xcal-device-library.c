@@ -177,15 +177,12 @@ int check_rfc()
     char temp[24] = {0};
     if (!syscfg_get(NULL, "Refactor", temp, sizeof(temp)) )
     {
-        if(temp != NULL)
+        rc = strcmp_s("true",strlen("true"),temp,&ind);
+        ERR_CHK(rc);
+        if((!ind) && (rc == EOK))
         {
-            rc = strcmp_s("true",strlen("true"),temp,&ind);
-            ERR_CHK(rc);
-            if((!ind) && (rc == EOK))
-            {
-                g_message("New Device Refactoring rfc_enabled");
-                return 1;
-            }
+            g_message("New Device Refactoring rfc_enabled");
+            return 1;
         }
     }
     else
@@ -493,6 +490,7 @@ gboolean readDevFile(const char *deviceFile)
 
         }
         g_strfreev(tokens);
+        g_free(devfilebuffer);
     }
     g_string_printf(mocaIface,"%s",ISOLATION_IF);
     g_string_printf(wifiIface,"%s",WIFI_IF);
@@ -2927,10 +2925,18 @@ gchar *getmacaddress(const gchar *ifname)
     unsigned char *mac;
     GString *data = g_string_new(NULL);
     fd = socket(AF_INET, SOCK_DGRAM, 0);
+    if (fd < 0)
+    {
+        return NULL;
+    }
     ifr.ifr_addr.sa_family = AF_INET;
-    rc = strcpy_s(ifr.ifr_name,IFNAMSIZ - 1,ifname);
+    rc = strcpy_s(ifr.ifr_name, IFNAMSIZ - 1, ifname);
     ERR_CHK(rc);
-    ioctl(fd, SIOCGIFHWADDR, &ifr);
+    if (ioctl(fd, SIOCGIFHWADDR, &ifr) < 0)
+    {
+        close(fd);
+        return NULL;
+    }
     close(fd);
     mac = (unsigned char *)ifr.ifr_hwaddr.sa_data;
     //display mac address
