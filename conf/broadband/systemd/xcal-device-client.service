@@ -27,6 +27,7 @@ EnvironmentFile=/etc/device.properties
 ExecStartPre=/bin/sh -c "/lib/rdk/start_upnp.sh "
 ExecStartPre=-/bin/sh -c 'if [ -f /etc/Xupnp/dpcg-s.sh ];then /bin/sh /etc/Xupnp/dpcg-s.sh;else exit 1; fi'
 ExecStart=/bin/sh -c "/usr/bin/xcal-device "
+ExecStopPost=/bin/sh -c "/lib/rdk/stop_upnp_handling.sh "
 ExecStopPost=/bin/sh -c 'echo "`date`: Stopping/Restarting Xcal-Device Service" >> ${PROCESS_RESTART_LOG}'
 Restart=always
 TimeoutSec=180

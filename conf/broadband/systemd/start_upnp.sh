@@ -55,9 +55,10 @@ do
         if [ $status == "0" ];
         then
                 echo "Moca Isolation disabled creating new interface brlan0:0"
-		ifconfig brlan0:0 169.254.100.1 netmask 255.255.0.0 up
+		ifconfig brlan0:0 169.254.100.1 netmask 255.255.255.0 up
 		MOCA_INTERFACE="brlan0:0"
                 XCAL_DEF_INTERFACE="brlan0:0"
+        sysevent set xcal_mocaisol_disabled_inf $XCAL_DEF_INTERFACE
         else
                 echo "Moca Isolation Enabled, using brlan10 interface"
 		MOCA_INTERFACE="brlan10"
