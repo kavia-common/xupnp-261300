@@ -326,6 +326,8 @@ GError *error = NULL;
 void* verify_devices()
 {
     guint sleepCounter=0;
+    guint cp_bgw_inactive_count = 0;
+    g_message("verify_devices thread started running...");
     //workaround to remove device in second attempt -Start
     usleep(sleep_seconds);
     while(1)
@@ -346,13 +348,43 @@ void* verify_devices()
         if (gssdp_resource_browser_rescan(GSSDP_RESOURCE_BROWSER(cp))==FALSE)
         {
             g_message("Forced rescan failed");
+            cp_bgw_inactive_count++;
+            if(cp_bgw_inactive_count > 5)
+            {
+                //xupnp thread  is stuck for 5 minutes
+                g_message("xupnp is stuck for more than 5 minutes. Triggering IDM restart...");
+                cp_bgw_inactive_count = 0;
+                v_secure_system("touch /tmp/idm_upnp_not_operational");
+            }
             usleep(sleep_seconds);
+        }
+        else
+        {
+            if(cp_bgw_inactive_count)
+            {
+                cp_bgw_inactive_count = 0;
+            }
         }
 #else
         if (gssdp_resource_browser_rescan(GSSDP_RESOURCE_BROWSER(cp_bgw))==FALSE)
         {
             g_message("Forced rescan failed for broadband");
+            cp_bgw_inactive_count++;
+            if(cp_bgw_inactive_count > 5)
+            {
+                //xupnp got stuck for 5 minutes
+                g_message("xupnp is stuck for more than 5 minutes. Triggering IDM restart...");
+                cp_bgw_inactive_count = 0;
+                v_secure_system("touch /tmp/idm_upnp_not_operational");
+            }
             usleep(sleep_seconds);
+        }
+        else
+        {
+            if(cp_bgw_inactive_count)
+            {
+                cp_bgw_inactive_count = 0;
+            }
         }
 #endif
         usleep(sleep_seconds);
