@@ -220,14 +220,18 @@ void free_server_memory()
     g_message("Inside %s",__FUNCTION__);
 #ifdef IDM_DEBUG
     gupnp_root_device_set_available (baseDev, FALSE);
-    g_object_unref (upnpService);
-    g_object_unref (baseDev);
-    g_object_unref (server_upnpContext);
+    g_clear_object (&upnpService);
+    g_clear_object (&baseDev);
+    g_clear_object (&server_upnpContext);
 #else
+    g_message("Setting root device set as false%s",__FUNCTION__);
     gupnp_root_device_set_available (dev, FALSE);
-    g_object_unref (upnpIdService);
-    g_object_unref (dev);
-    g_object_unref (server_upnpContextDeviceProtect);
+    g_message("Clearing upnpIdService %s",__FUNCTION__);
+    g_clear_object(&upnpIdService);
+    g_message("Clearing dev %s",__FUNCTION__);
+    g_clear_object(&dev);
+    g_message("Clearing server_upnpContextDeviceProtect %s",__FUNCTION__);
+    g_clear_object(&server_upnpContextDeviceProtect);
 #endif
 }
 BOOL getUidfromRecvId()

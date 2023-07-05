@@ -68,6 +68,8 @@ static int fd = -1;
 int idm_upnp_restart_triggered = 0;
 typedef GTlsInteraction XupnpTlsInteraction;
 typedef GTlsInteractionClass XupnpTlsInteractionClass;
+static guint idm_stop_discovery_triggered = 0;
+GMutex *stop_discovery_mutex;
 static void xupnp_tls_interaction_init (XupnpTlsInteraction *interaction);
 static void xupnp_tls_interaction_class_init (XupnpTlsInteractionClass *xupnpClass);
 int s_sysevent_connect (token_t *out_se_token);
@@ -327,6 +329,7 @@ void* verify_devices()
 {
     guint sleepCounter=0;
     guint cp_bgw_inactive_count = 0;
+    guint cp_bgw_null_count = 0;
     g_message("verify_devices thread started running...");
     //workaround to remove device in second attempt -Start
     usleep(sleep_seconds);
@@ -345,50 +348,131 @@ void* verify_devices()
         sleepCounter=0;
 
 #ifdef IDM_DEBUG
-        if (gssdp_resource_browser_rescan(GSSDP_RESOURCE_BROWSER(cp))==FALSE)
+        if(cp != NULL)
         {
-            g_message("Forced rescan failed");
-            cp_bgw_inactive_count++;
-            if(cp_bgw_inactive_count > 5)
+            cp_bgw_null_count = 0;
+            if (gssdp_resource_browser_rescan(GSSDP_RESOURCE_BROWSER(cp))==FALSE)
             {
-                //xupnp thread  is stuck for 5 minutes
-                g_message("xupnp is stuck for more than 5 minutes. Triggering IDM restart...");
-                cp_bgw_inactive_count = 0;
-                v_secure_system("touch /tmp/idm_upnp_not_operational");
+                g_message("Forced rescan failed");
+                cp_bgw_inactive_count++;
+                if(cp_bgw_inactive_count > 5)
+                {
+                    //xupnp thread  is stuck for 5 minutes
+                    g_message("xupnp is stuck for more than 5 minutes. Triggering IDM restart...");
+                    cp_bgw_inactive_count = 0;
+                    v_secure_system("touch /tmp/idm_upnp_not_operational");
+                }
+                usleep(sleep_seconds);
             }
-            usleep(sleep_seconds);
+            else
+            {
+                if(cp_bgw_inactive_count)
+                {
+                    cp_bgw_inactive_count = 0;
+                }
+            }
         }
         else
         {
-            if(cp_bgw_inactive_count)
-            {
-                cp_bgw_inactive_count = 0;
-            }
-        }
-#else
-        if (gssdp_resource_browser_rescan(GSSDP_RESOURCE_BROWSER(cp_bgw))==FALSE)
-        {
-            g_message("Forced rescan failed for broadband");
-            cp_bgw_inactive_count++;
-            if(cp_bgw_inactive_count > 5)
+            cp_bgw_null_count++;
+            if(cp_bgw_null_count > 5)
             {
                 //xupnp got stuck for 5 minutes
                 g_message("xupnp is stuck for more than 5 minutes. Triggering IDM restart...");
-                cp_bgw_inactive_count = 0;
+                cp_bgw_null_count = 0;
                 v_secure_system("touch /tmp/idm_upnp_not_operational");
+                // this is for information to confirm upnp locked with date and time
+                v_secure_system("touch /tmp/upnp_locked;date > /tmp/upnp_locked");
             }
-            usleep(sleep_seconds);
+        }
+#else
+        if(cp_bgw != NULL)
+        {
+            cp_bgw_null_count = 0;
+            if (gssdp_resource_browser_rescan(GSSDP_RESOURCE_BROWSER(cp_bgw))==FALSE)
+            {
+                g_message("Forced rescan failed for broadband");
+                cp_bgw_inactive_count++;
+                if(cp_bgw_inactive_count > 5)
+                {
+                    //xupnp got stuck for 5 minutes
+                    g_message("xupnp is stuck for more than 5 minutes. Triggering IDM restart...");
+                    cp_bgw_inactive_count = 0;
+                    v_secure_system("touch /tmp/idm_upnp_not_operational");
+                    // this is for information to confirm upnp locked with date and time
+                    v_secure_system("touch /tmp/upnp_locked;date > /tmp/upnp_locked");
+                }
+                usleep(sleep_seconds);
+            }
+            else
+            {
+                if(cp_bgw_inactive_count)
+                {
+                    cp_bgw_inactive_count = 0;
+                }
+            }
         }
         else
         {
-            if(cp_bgw_inactive_count)
+            cp_bgw_null_count++;
+            if(cp_bgw_null_count > 5)
             {
-                cp_bgw_inactive_count = 0;
+                //xupnp got stuck for 5 minutes
+                g_message("xupnp is stuck for more than 5 minutes. Triggering IDM restart...");
+                cp_bgw_null_count = 0;
+                v_secure_system("touch /tmp/idm_upnp_not_operational");
+                // this is for information to confirm upnp locked with date and time
+                v_secure_system("touch /tmp/upnp_locked;date > /tmp/upnp_locked");
             }
         }
 #endif
         usleep(sleep_seconds);
     }
+}
+
+// Thread to stop main discovery process. It will check the "stop discovery flag" for each 10 seconds */
+// stop discovery flag will be set by IDM using API stop_discovery()
+void* stop_discovery_process()
+{
+    int stop_discovery_status = 0;
+
+    while(1)
+    {
+        g_mutex_lock(stop_discovery_mutex);
+        stop_discovery_status = idm_stop_discovery_triggered;
+        if(idm_stop_discovery_triggered)
+        {
+            // reset discovery status global variable. This will be set by external module
+            idm_stop_discovery_triggered = 0;
+        }
+        g_mutex_unlock(stop_discovery_mutex);
+            
+        if(stop_discovery_status)
+        {
+            g_message("Stop discovery process started..");
+            g_message("Checking main loop..");
+            if(main_loop)
+            {
+                if(g_main_loop_is_running(main_loop))
+                {
+                    g_message("Quitting main loop..");
+                    g_main_loop_quit(main_loop);
+                    g_message("Quitting main loop done..");
+                }
+                else
+                {
+                    g_message("Main loop is not running..");
+                }
+            } 
+            else
+            {
+                g_message("Main loop is NULL..");
+            }
+            g_message("Stop discovery process done..");
+        }
+        sleep(5);
+    }
+    g_mutex_free(stop_discovery_mutex);
 }
 
 gboolean delete_gwyitem(const char* serial_num)
@@ -700,14 +784,15 @@ void remove_entries_in_list()
     }
 }
 
+/* This API is called by IDM to update flag to inform the stop_discovery_process() to quit main loop 
+ To update flag, we need lock because the same flag is used by stop_discovery_process() thread */
 int stop_discovery()
 {
     g_message("%s:%d Called.",__FUNCTION__,__LINE__);
-    if(g_main_loop_is_running(main_loop))
-    {
-        idm_upnp_restart_triggered = 1;
-        g_main_loop_quit(main_loop);
-    }
+    g_mutex_lock(stop_discovery_mutex);
+    idm_stop_discovery_triggered = 1;
+    g_mutex_unlock(stop_discovery_mutex);
+    idm_upnp_restart_triggered = 1;
     g_message("%s:%d completed",__FUNCTION__,__LINE__);
     return 0;
 }
@@ -840,6 +925,8 @@ void start_discovery(discovery_config_t* dc_obj,int (*func_callback)(device_info
     if(idm_upnp_restart_triggered == 0) //Start verify_devices thread only for first time.
     {
         g_thread_create(verify_devices, NULL,FALSE, NULL);
+        stop_discovery_mutex = g_mutex_new ();
+        g_thread_create(stop_discovery_process, NULL,FALSE, NULL);
     }
     g_main_loop_run (main_loop);
     g_message("%s:%d main loop broken",__FUNCTION__,__LINE__);
@@ -854,14 +941,16 @@ void start_discovery(discovery_config_t* dc_obj,int (*func_callback)(device_info
     g_message("Invoke remove_entries_in_list");
     remove_entries_in_list();
     g_main_loop_unref (main_loop);
+    main_loop = NULL;
 #ifdef IDM_DEBUG
-    g_object_unref (cp);
-    g_object_unref (context);
+    g_clear_object(&cp);
+    g_clear_object(&context);
 #else
-    g_object_unref (cp_bgw);
-    g_object_unref (upnpContextDeviceProtect);
-    g_object_unref (xupnp_tlsinteraction);
+    g_clear_object(&cp_bgw);
+    g_clear_object(&upnpContextDeviceProtect);
+    g_clear_object(&xupnp_tlsinteraction);
 #endif
+    g_mutex_free(mutex);
     /* upnp needs four seconds before restarting for avoiding port bind issues */
     sleep(4);
     g_message("%s:%d Completed.",__FUNCTION__,__LINE__);
