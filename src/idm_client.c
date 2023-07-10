@@ -65,11 +65,11 @@
 #define IDM_KEY_FILE "/tmp/idm_xpki_key"
 #define IDM_CA_FILE "/tmp/idm_UPnP_CA"
 static int fd = -1;
-int idm_upnp_restart_triggered = 0;
+static gboolean idm_upnp_init_status = FALSE;
 typedef GTlsInteraction XupnpTlsInteraction;
 typedef GTlsInteractionClass XupnpTlsInteractionClass;
 static guint idm_stop_discovery_triggered = 0;
-GMutex *stop_discovery_mutex;
+static GMutex stop_discovery_mutex;
 static void xupnp_tls_interaction_init (XupnpTlsInteraction *interaction);
 static void xupnp_tls_interaction_class_init (XupnpTlsInteractionClass *xupnpClass);
 int s_sysevent_connect (token_t *out_se_token);
@@ -438,14 +438,14 @@ void* stop_discovery_process()
 
     while(1)
     {
-        g_mutex_lock(stop_discovery_mutex);
+        g_mutex_lock(&stop_discovery_mutex);
         stop_discovery_status = idm_stop_discovery_triggered;
         if(idm_stop_discovery_triggered)
         {
             // reset discovery status global variable. This will be set by external module
             idm_stop_discovery_triggered = 0;
         }
-        g_mutex_unlock(stop_discovery_mutex);
+        g_mutex_unlock(&stop_discovery_mutex);
             
         if(stop_discovery_status)
         {
@@ -472,7 +472,6 @@ void* stop_discovery_process()
         }
         sleep(5);
     }
-    g_mutex_free(stop_discovery_mutex);
 }
 
 gboolean delete_gwyitem(const char* serial_num)
@@ -789,10 +788,9 @@ void remove_entries_in_list()
 int stop_discovery()
 {
     g_message("%s:%d Called.",__FUNCTION__,__LINE__);
-    g_mutex_lock(stop_discovery_mutex);
+    g_mutex_lock(&stop_discovery_mutex);
     idm_stop_discovery_triggered = 1;
-    g_mutex_unlock(stop_discovery_mutex);
-    idm_upnp_restart_triggered = 1;
+    g_mutex_unlock(&stop_discovery_mutex);
     g_message("%s:%d completed",__FUNCTION__,__LINE__);
     return 0;
 }
@@ -828,6 +826,7 @@ void start_discovery(discovery_config_t* dc_obj,int (*func_callback)(device_info
         }
         sleep(30);
     }
+    g_message("%s:Account ID complete.AccountId = %s", __FUNCTION__, accountId);
 #endif
     rvalue=idm_server_start(dc_obj->interface, dc_obj->base_mac);
     if(rvalue==1)
@@ -863,7 +862,7 @@ void start_discovery(discovery_config_t* dc_obj,int (*func_callback)(device_info
             g_message("tls interaction object created");
             // Set TLS config params here.
             gupnp_context_set_tls_params(upnpContextDeviceProtect,caFile,keyFile, xupnp_tlsinteraction);
-            if(idm_upnp_restart_triggered == 0) //Start event_handle_thread only for first time.
+            if(idm_upnp_init_status == FALSE) //Start event_handle_thread only for first time.
             {
                 pthread_t event_handle_thread;
                 int err = pthread_create(&event_handle_thread, NULL,&EventHandler,NULL);
@@ -922,12 +921,14 @@ void start_discovery(discovery_config_t* dc_obj,int (*func_callback)(device_info
     dc_obj->discovery_interval=dc_obj->discovery_interval*1000;
     discovery_interval_configuration(dc_obj->discovery_interval,dc_obj->loss_detection_window);
     g_message("done timeout source assigning\n");
-    if(idm_upnp_restart_triggered == 0) //Start verify_devices thread only for first time.
+    if(idm_upnp_init_status == FALSE) //Start verify_devices thread only for first time.
     {
         g_thread_create(verify_devices, NULL,FALSE, NULL);
-        stop_discovery_mutex = g_mutex_new ();
         g_thread_create(stop_discovery_process, NULL,FALSE, NULL);
+        g_message("upnp threads created successfully...\n");
     }
+    g_message("idm upnp init success\n");
+    idm_upnp_init_status = TRUE;
     g_main_loop_run (main_loop);
     g_message("%s:%d main loop broken",__FUNCTION__,__LINE__);
     /* emit unavailable signal for the resource connected devices */
