@@ -51,11 +51,16 @@
 #define IPv4_ADDR_SIZE 16
 #define IPv6_ADDR_SIZE 128
 #define ACCOUNTID_SIZE 30
+#define SSL_FILE_LEN 128
 char clientIp[IPv4_ADDR_SIZE],bcastMacaddress[MAC_ADDR_SIZE],gwyIpv6[IPv6_ADDR_SIZE],interface[IPv4_ADDR_SIZE],accountId[ACCOUNTID_SIZE],uUid[256];
 GString *bcastmacaddress,*serial_num,*recv_id;
 GUPnPContext *server_upnpContext,*server_upnpContextDeviceProtect;
 void free_server_memory();
 int check_file_presence();
+extern char certFile[SSL_FILE_LEN];
+extern char keyFile[SSL_FILE_LEN];
+extern char caFile[SSL_FILE_LEN];
+
 BOOL check_empty_idm(char *str)
 {
     if (str[0]) {
@@ -293,10 +298,7 @@ int idm_server_start(char* Interface, char * base_mac)
     getipaddress((const char *)interface,gwyIpv6,TRUE);
     strcpy_s(bcastMacaddress, MAC_ADDR_SIZE, base_mac);
 #ifndef IDM_DEBUG
-    char certFile[24],keyFile[24],caFile[24]=IDM_CA_FILE;
-    strcpy(certFile,IDM_CERT_FILE);
-    strcpy(keyFile,IDM_KEY_FILE);
-    g_message("cert file=%s  key file = %s",certFile,keyFile);
+    g_message("%s cert file=%s  key file = %s", __FUNCTION__, certFile, keyFile);
     if((access(certFile,F_OK ) == 0) && (access(keyFile,F_OK ) == 0) && (access(caFile,F_OK ) == 0))
     {
         const char* struuid_dp=g_strconcat("uuid:", g_strstrip(bcastMacaddress),NULL);

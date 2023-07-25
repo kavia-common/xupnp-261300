@@ -836,6 +836,15 @@ void start_discovery(discovery_config_t* dc_obj,int (*func_callback)(device_info
     }
     g_message("%s:Account ID complete.AccountId = %s", __FUNCTION__, accountId);
 #endif
+#ifndef IDM_DEBUG
+    memset(caFile, 0 , sizeof(caFile));
+    memset(certFile, 0 , sizeof(certFile));
+    memset(keyFile, 0 , sizeof(keyFile));
+    strncpy(caFile, dc_obj->sslCA, sizeof(caFile) -1);
+    strncpy(certFile, dc_obj->sslCert, sizeof(certFile) -1);
+    strncpy(keyFile, dc_obj->sslKey, sizeof(keyFile) -1);
+    g_message("cert file=%s  key file = %s",certFile,keyFile);
+#endif
     rvalue=idm_server_start(dc_obj->interface, dc_obj->base_mac);
     if(rvalue==1)
     {
@@ -845,10 +854,6 @@ void start_discovery(discovery_config_t* dc_obj,int (*func_callback)(device_info
     mutex = g_mutex_new ();
 #ifndef IDM_DEBUG
     GTlsInteraction *xupnp_tlsinteraction= NULL;
-    char caFile[24]=IDM_CA_FILE;
-    strcpy(certFile,IDM_CERT_FILE);
-    strcpy(keyFile,IDM_KEY_FILE);
-    g_message("cert file=%s  key file = %s",certFile,keyFile);
     if((access(certFile,F_OK ) == 0) && (access(keyFile,F_OK ) == 0) && (access(caFile,F_OK ) == 0))
     {
 #ifndef GUPNP_1_2
