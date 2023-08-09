@@ -177,12 +177,15 @@ int check_rfc()
     char temp[24] = {0};
     if (!syscfg_get(NULL, "Refactor", temp, sizeof(temp)) )
     {
-        rc = strcmp_s("true",strlen("true"),temp,&ind);
-        ERR_CHK(rc);
-        if((!ind) && (rc == EOK))
+        if(temp[0] != '\0')
         {
-            g_message("New Device Refactoring rfc_enabled");
-            return 1;
+            rc = strcmp_s("true",strlen("true"),temp,&ind);
+            ERR_CHK(rc);
+            if((!ind) && (rc == EOK))
+            {
+                g_message("New Device Refactoring rfc_enabled");
+                return 1;
+            }
         }
     }
     else
@@ -503,7 +506,6 @@ gboolean readDevFile(const char *deviceFile)
 
         }
         g_strfreev(tokens);
-        g_free(devfilebuffer);
     }
     g_string_printf(mocaIface,"%s",ISOLATION_IF);
     g_string_printf(wifiIface,"%s",WIFI_IF);
@@ -519,6 +521,10 @@ gboolean readDevFile(const char *deviceFile)
     }
 
     //diagid=1000;
+    if(devfilebuffer != NULL)
+    {
+        g_free(devfilebuffer);
+    }
     return result;
 }
 
@@ -1013,6 +1019,10 @@ gboolean gettimezone(void)
         g_clear_error(&error);
     }
 
+    if (dsgproxyfile != NULL)
+    {
+        g_free(dsgproxyfile);
+    }
     return result;
 }
 
@@ -1963,8 +1973,10 @@ BOOL xdeviceInit(char *devConfFile, char *devLogFile)
         } else {
             g_message("failed to retrieve macaddress on interface %s ", devConf->bcastIf);
         }
+        if (bcastmac != NULL) {
         g_string_assign(bcastmacaddress, bcastmac);
         g_message("bcast mac address is %s", bcastmacaddress->str);
+        }
     }
     const gchar *eroutermac = (gchar *)getmacaddress(UDN_IF);
     if(eroutermac)
@@ -1976,8 +1988,11 @@ BOOL xdeviceInit(char *devConfFile, char *devLogFile)
     {
 	g_message("failed to retrieve macaddress on interface %s ", devConf->bcastIf);
     }
+    if (eroutermac != NULL)
+    {
     g_string_assign(eroutermacaddress,eroutermac);
     g_message("erouter0 mac address is %s",eroutermacaddress->str);
+    }
     if(devicename->str != NULL)
     {
 	g_message("Device Name : %s ", devicename->str);
@@ -2125,6 +2140,8 @@ GString *getID( const gchar *id )
             if (!isDevIdPresent) {
                 if (g_strrstr(id, PARTNER_ID)) {
                     g_message("%s not found in Json string in Auth url %s \n ", id, jsonData->str);
+                    g_string_free(jsonData, TRUE);
+                    g_strfreev(tokens);
                     return value;
                 }
                 if (counter < MAX_DEBUG_MESSAGE ) {
@@ -2191,6 +2208,10 @@ gboolean updatesystemids(void)
         if (error) {
             /* g_clear_error() frees the GError *error memory and reset pointer if set in above operation */
             g_clear_error(&error);
+        }
+
+        if (diagfile != NULL) {
+            g_free(diagfile);
         }
         return result;
     }
@@ -2353,9 +2374,7 @@ gboolean readconffile(const char *configfile)
             /* g_clear_error() frees the GError *error memory and reset pointer if set in above operation */
             g_clear_error(&error);
         }
-        if (keyfile) {
-            g_key_file_free(keyfile);
-        }
+        g_key_file_free(keyfile);
         return FALSE;
     }
     //g_message("Starting with Settings %s\n", g_key_file_to_data(keyfile, NULL,
@@ -2776,6 +2795,10 @@ gboolean getetchosts(void)
         /* g_clear_error() frees the GError *error memory and reset pointer if set in above operation */
         g_clear_error(&error);
     }
+
+    if (etchostsfile != NULL) {
+        g_free(etchostsfile);
+    }
     return result;
 }
 
@@ -2887,6 +2910,7 @@ gboolean parsednsconfig(void)
     GString *strdnsconfig = g_string_new(NULL);
     if (devConf->dnsFile == NULL) {
         g_warning("dnsconfig file name not found in config");
+        g_string_free(strdnsconfig, TRUE);
         return result;
     }
     result = g_file_get_contents (devConf->dnsFile, &dnsconfigfile, NULL, &error);
@@ -2911,7 +2935,6 @@ gboolean parsednsconfig(void)
             }
         }
         g_string_assign(dnsconfig, strdnsconfig->str);
-        g_string_free(strdnsconfig, TRUE);
         g_message("DNS Config is %s", dnsconfig->str);
         g_strfreev(tokens);
     }
@@ -2919,6 +2942,8 @@ gboolean parsednsconfig(void)
         /* g_clear_error() frees the GError *error memory and reset pointer if set in above operation */
         g_clear_error(&error);
     }
+    g_string_free(strdnsconfig, TRUE);
+    g_free(dnsconfigfile);
     return result;
 }
 
