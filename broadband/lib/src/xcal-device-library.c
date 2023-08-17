@@ -224,13 +224,24 @@ BOOL getAccountId(char *outValue)
 gboolean getserialnum(GString* serial_num)
 {
     gboolean result = FALSE;
+    if (serial_num == NULL) {
+        g_message("getserialnum: serial_num is NULL");
+        return result;
+    }
     if ( platform_hal_PandMDBInit() == 0)
     {
 	g_message("getserialnum: hal PandMDB initiated successfully");
 	if ( platform_hal_GetSerialNumber(serial_num->str) == 0)
         {
-            g_message("getserialnum: serialNumber from hal:%s", serial_num->str);
-	    result = TRUE;
+            if (strlen(g_strstrip(serial_num->str)) > 0)
+            {
+                g_message("getserialnum: serialNumber from hal:%s", serial_num->str);
+                result = TRUE;
+            }
+            else
+            {
+                g_error("getserialnum: Invalid SerialNumber");
+            }
         }
         else
         {
