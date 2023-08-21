@@ -824,7 +824,7 @@ void start_discovery(discovery_config_t* dc_obj,int (*func_callback)(device_info
         {
             break;
         }
-        sleep(30);
+        sleep(5);
     }
     g_message("%s:Account ID complete.AccountId = %s", __FUNCTION__, accountId);
 #endif
