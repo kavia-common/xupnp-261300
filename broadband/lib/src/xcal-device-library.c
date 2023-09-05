@@ -233,6 +233,7 @@ gboolean getserialnum(GString* serial_num)
 	g_message("getserialnum: hal PandMDB initiated successfully");
 	if ( platform_hal_GetSerialNumber(serial_num->str) == 0)
         {
+            serial_num = g_string_append_c(serial_num, '\0');
             if (strlen(g_strstrip(serial_num->str)) > 0)
             {
                 g_message("getserialnum: serialNumber from hal:%s", serial_num->str);
