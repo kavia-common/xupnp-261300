@@ -224,6 +224,7 @@ BOOL getAccountId(char *outValue)
 gboolean getserialnum(GString* serial_num)
 {
     gboolean result = FALSE;
+    char serialNumber[64] = {0};
     if (serial_num == NULL) {
         g_message("getserialnum: serial_num is NULL");
         return result;
@@ -231,22 +232,22 @@ gboolean getserialnum(GString* serial_num)
     if ( platform_hal_PandMDBInit() == 0)
     {
 	g_message("getserialnum: hal PandMDB initiated successfully");
-	if ( platform_hal_GetSerialNumber(serial_num->str) == 0)
+	if ( platform_hal_GetSerialNumber(serialNumber) == 0)
         {
-            serial_num = g_string_append_c(serial_num, '\0');
-            if (strlen(g_strstrip(serial_num->str)) > 0)
+            if (strlen(serialNumber) > 0)
             {
+                g_string_assign(serial_num, serialNumber);
                 g_message("getserialnum: serialNumber from hal:%s", serial_num->str);
                 result = TRUE;
             }
             else
             {
-                g_error("getserialnum: Invalid SerialNumber");
+                g_message("ERROR: getserialnum: Invalid SerialNumber");
             }
         }
         else
         {
-                g_error("getserialnum: Unable to get SerialNumber");
+                g_message("ERROR: getserialnum: Unable to get SerialNumber");
         }
     }
     else

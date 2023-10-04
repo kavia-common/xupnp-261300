@@ -95,7 +95,7 @@ gboolean getserialnum(GString* ownSerialNo)
     }
     else
     {
-        g_error("Unable to get SerialNumber");
+        g_message("ERROR: Unable to get SerialNumber");
     }
     return result;
 #else
