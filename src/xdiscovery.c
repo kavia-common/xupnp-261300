@@ -883,6 +883,20 @@ void xupnp_logger (const gchar *log_domain, GLogLevelFlags log_level,
 static gint
 g_list_find_sno(GwyDeviceData* gwData, gconstpointer* sno )
 {
+
+    if(gwData == NULL || gwData->serial_num == NULL || sno == NULL)
+    {
+        g_message ("g_list_find_sno: gwData or sno is NULL");
+        return 1;
+    }
+
+    if(gwData->serial_num->len == 0)
+    {
+        g_message ("g_list_find_sno: serial_num str or sno is not a valid string");
+        return 1;
+    }
+
+    // do g_strstrip and g_strcmp0 only for valid strings
     if (g_strcmp0(g_strstrip(gwData->serial_num->str),g_strstrip((gchar *)sno)) == 0)
         return 0;
     else
@@ -892,6 +906,20 @@ g_list_find_sno(GwyDeviceData* gwData, gconstpointer* sno )
 static gint
 g_list_find_udn(GwyDeviceData* gwData, gconstpointer* udn )
 {
+
+    if(gwData == NULL || gwData->receiverid == NULL || udn == NULL)
+    {
+        g_message ("g_list_find_udn: gwData or udn is NULL");
+        return 1;
+    }
+
+    if(gwData->receiverid->len == 0)
+    {
+        g_message ("g_list_find_udn: serial_num str or udn is not a valid string");
+        return 1;
+    }
+
+    // do g_strstrip and g_strcmp0 only for valid strings
     if (g_strcmp0(g_strstrip(gwData->receiverid->str),g_strstrip((gchar *)udn)) == 0)
         return 0;
     else
@@ -1112,6 +1140,7 @@ device_proxy_available_cb (GUPnPControlPoint *cp, GUPnPDeviceProxy *dproxy)
 {
     errno_t rc       = -1;
     int     ind      = -1;
+    GList* xdevlistitem = NULL;
     //g_print("Found a new device\n");
 //    if(!checkDevAddInProgress)
 //    {
@@ -1144,7 +1173,10 @@ device_proxy_available_cb (GUPnPControlPoint *cp, GUPnPDeviceProxy *dproxy)
 	}
     }
     gchar* sno = gupnp_device_info_get_serial_number (GUPNP_DEVICE_INFO (dproxy));
-    GList* xdevlistitem = g_list_find_custom(xdevlist,sno,(GCompareFunc)g_list_find_sno);
+    if(sno)
+    {
+        xdevlistitem = g_list_find_custom(xdevlist,sno,(GCompareFunc)g_list_find_sno);
+    }
     if(xdevlistitem!=NULL)
     {
         GwyDeviceData *gwdata = xdevlistitem->data;
@@ -1267,6 +1299,7 @@ device_proxy_available_cb (GUPnPControlPoint *cp, GUPnPDeviceProxy *dproxy)
 static void
 device_proxy_available_cb_client (GUPnPControlPoint *cp, GUPnPDeviceProxy *dproxy)
 {
+    GList* xdevlistitem = NULL;
     g_message("Found a new Client device. deviceAddNo = %u ",deviceAddNo);
     deviceAddNo++;
     if ((NULL==cp) || (NULL==dproxy))
@@ -1276,7 +1309,10 @@ device_proxy_available_cb_client (GUPnPControlPoint *cp, GUPnPDeviceProxy *dprox
         return;
     }
     gchar* sno = gupnp_device_info_get_serial_number (GUPNP_DEVICE_INFO (dproxy));
-    GList* xdevlistitem = g_list_find_custom(xdevlist,sno,(GCompareFunc)g_list_find_sno);
+    if(sno)
+    {
+        xdevlistitem = g_list_find_custom(xdevlist,sno,(GCompareFunc)g_list_find_sno);
+    }
     if(xdevlistitem!=NULL)
     {
         deviceAddNo--;
@@ -1360,6 +1396,7 @@ device_proxy_available_cb_client (GUPnPControlPoint *cp, GUPnPDeviceProxy *dprox
 static void
 device_proxy_available_cb_gw (GUPnPControlPoint *cp, GUPnPDeviceProxy *dproxy)
 {
+    GList* xdevlistitem = NULL;
     g_message("In device_proxy_available_cb_gw found a Gateway device. deviceAddNo = %u ",deviceAddNo);
     deviceAddNo++;
     if ((NULL==cp) || (NULL==dproxy))
@@ -1369,7 +1406,10 @@ device_proxy_available_cb_gw (GUPnPControlPoint *cp, GUPnPDeviceProxy *dproxy)
         return;
     }
     gchar* sno = gupnp_device_info_get_serial_number (GUPNP_DEVICE_INFO (dproxy));
-    GList* xdevlistitem = g_list_find_custom(xdevlist,sno,(GCompareFunc)g_list_find_sno);
+    if(sno)
+    {
+        xdevlistitem = g_list_find_custom(xdevlist,sno,(GCompareFunc)g_list_find_sno);
+    }
     if(xdevlistitem!=NULL)
     {
         GwyDeviceData *gwdata = xdevlistitem->data;
@@ -1562,6 +1602,7 @@ device_proxy_unavailable_cb_bgw (GUPnPControlPoint *cp, GUPnPDeviceProxy *dproxy
 static void
 device_proxy_available_cb_bgw (GUPnPControlPoint *cp, GUPnPDeviceProxy *dproxy)
 {
+    GList* xdevlistitem = NULL;
     g_message("In available_bgw found a Broadband device. deviceAddNo = %u ",deviceAddNo);
     deviceAddNo++;
     if ((NULL==cp) || (NULL==dproxy))
@@ -1571,7 +1612,10 @@ device_proxy_available_cb_bgw (GUPnPControlPoint *cp, GUPnPDeviceProxy *dproxy)
 	return;
     }
     gchar* sno = gupnp_device_info_get_serial_number (GUPNP_DEVICE_INFO (dproxy));
-    GList* xdevlistitem = g_list_find_custom(xdevlist,sno,(GCompareFunc)g_list_find_sno);
+    if(sno)
+    {
+        xdevlistitem = g_list_find_custom(xdevlist,sno,(GCompareFunc)g_list_find_sno);
+    }
     if(xdevlistitem!=NULL)
     {
 	deviceAddNo--;
@@ -3002,12 +3046,16 @@ gboolean update_gwylist(GwyDeviceData* gwydata)
  */
 gboolean delete_gwyitem(const char* serial_num)
 {
+    GList* lstXdev = NULL;
 #ifdef BROADBAND
     struct in_addr x_r;
     int ret=0;
 #endif
     //look if the item exists
-    GList* lstXdev = g_list_find_custom (xdevlist, serial_num, (GCompareFunc)g_list_find_sno);
+    if(serial_num)
+    {
+        lstXdev = g_list_find_custom (xdevlist, serial_num, (GCompareFunc)g_list_find_sno);
+    }
     //if item exists delete the item
     if (lstXdev)
     {
@@ -3060,7 +3108,10 @@ gboolean delete_gwyitem(const char* serial_num)
           lstXdev=NULL;
         return TRUE;
         GwyDeviceData *gwdata = lstXdev->data;*/
-        xdevlist = g_list_remove_link(xdevlist, lstXdev);
+        if(lstXdev)
+        {
+            xdevlist = g_list_remove_link(xdevlist, lstXdev);
+        }
         free_gwydata(gwdata);
         g_free(gwdata);
         g_mutex_unlock(mutex);
@@ -3701,6 +3752,7 @@ static void on_last_change (GUPnPServiceProxy *sproxy, const char  *variable_nam
     GwyDeviceData *gwdata = NULL;
     const char* updated_value;
     gboolean bUpdateDiscoveryResult=FALSE;
+    GList* xdevlistitem = NULL;
     const char* udn = gupnp_service_info_get_udn(GUPNP_SERVICE_INFO(sproxy));
     g_message("Variable name is %s udn is %s", variable_name, udn);
 
@@ -3709,7 +3761,10 @@ static void on_last_change (GUPnPServiceProxy *sproxy, const char  *variable_nam
         if (g_strrstr(udn,"uuid:"))
         {
             gchar* receiverid = g_strndup(udn+5, strlen(udn)-5);
-            GList* xdevlistitem = g_list_find_custom (xdevlist, receiverid, (GCompareFunc)g_list_find_udn);
+            if(receiverid)
+            {
+                xdevlistitem = g_list_find_custom (xdevlist, receiverid, (GCompareFunc)g_list_find_udn);
+            }
             if (xdevlistitem != NULL)
             {
                 gwdata = xdevlistitem->data;
