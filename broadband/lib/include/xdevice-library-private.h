@@ -39,10 +39,13 @@ GString *url, *trmurl, *videobaseurl, *playbackurl, *gwyip, *gwyipv6, *dnsconfig
 GString *trmurlCVP2, *playbackurlCVP2, *gwyipCVP2;
 unsigned long channelmap_id, dac_id, plant_id, vodserver_id;
 GString *dsgtimezone, *etchosts;
-gboolean isgateway, tune_ready, service_ready, requirestrm, usesDaylightTime;
+gboolean isgateway, tune_ready, requirestrm, usesDaylightTime;
 gint dstOffset, rawOffset, dstSavings;
-GString *ruiurl, *inDevProfile, *uiFilter;
+GString *ruiurl;
 FILE *logoutfile;
+
+extern gboolean service_ready;
+extern GString *inDevProfile, *uiFilter;
 
 typedef struct _STRING_MAP {
     char *pszKey;

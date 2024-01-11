@@ -53,21 +53,12 @@ typedef struct
     gint bcastPort, cvpPort;
 } ConfSettings;
 
-ConfSettings *devConf;
-GString *url, *trmurl, *playbackurl, *gwyip, *gwyipv6, *dnsconfig, *systemids, *serial_num, *lan_ip, *recv_id,*partner_id,*hostmacaddress,*devicetype,*recvdevtype,*buildversion,*ipv6prefix,*gwystbip,*bcastmacaddress,*devicename,*mocaIface,*wifiIface,*dataGatewayIPaddress;
-GString *trmurlCVP2, *playbackurlCVP2, *gwyipCVP2;
-unsigned long channelmap_id, dac_id, plant_id, vodserver_id;
-GString *dsgtimezone, *etchosts;
 GUPnPRootDevice *dev, *cvpdev, *baseDev;
 GUPnPServiceInfo *upnpService, *cvpservice, *upnpIdService, *upnpMediaConfService, *upnpTimeConf, *upnpGatewayConf, *upnpQamConf;
 GUPnPContext *upnpContext, *cvpcontext, *upnpContextDeviceProtect;
 
-gboolean isgateway, tune_ready, service_ready, requirestrm, usesDaylightTime;
-gint dstOffset, rawOffset, dstSavings;
-GString *ruiurl, *inDevProfile, *uiFilter;
-FILE *logoutfile;
-
-
+gboolean service_ready;
+GString *inDevProfile, *uiFilter;
 
 xmlDoc * open_document(const char * file_name);
 int set_content(xmlDoc* doc, const char * node_name, const char * new_value);

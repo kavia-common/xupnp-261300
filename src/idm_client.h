@@ -35,15 +35,12 @@ GUPnPControlPoint *cp_bgw,*cp;
 GString *ownSerialNo;
 #define ACCOUNTID_SIZE 30
 #define SSL_FILE_LEN 128
-char accountId[ACCOUNTID_SIZE];
 gboolean init_gwydata(GwyDeviceData* gwydata);
 gboolean getserialnum(GString* ownSerialNo);
-GUPnPContext *context,*upnpContextDeviceProtect;
 gboolean discovery_interval_configuration(guint seconds,guint loss_detection_window);
 char certFile[SSL_FILE_LEN];
 char keyFile[SSL_FILE_LEN];
 char caFile[SSL_FILE_LEN];
-static  GMainLoop *main_loop;
 #define MAC_ADDR_SIZE 18
 #define IPv4_ADDR_SIZE 16
 #define IPv6_ADDR_SIZE 128

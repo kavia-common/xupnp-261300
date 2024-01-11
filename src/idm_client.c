@@ -66,6 +66,9 @@
 #define IDM_CA_FILE "/tmp/idm_UPnP_CA"
 static int fd = -1;
 static gboolean idm_upnp_init_status = FALSE;
+static char accountId[ACCOUNTID_SIZE];
+static GUPnPContext *upnpContextDeviceProtect;
+static GMainLoop *main_loop;
 typedef GTlsInteraction XupnpTlsInteraction;
 typedef GTlsInteractionClass XupnpTlsInteractionClass;
 static guint idm_stop_discovery_triggered = 0;

@@ -52,7 +52,9 @@
 #define IPv6_ADDR_SIZE 128
 #define ACCOUNTID_SIZE 30
 #define SSL_FILE_LEN 128
-char clientIp[IPv4_ADDR_SIZE],bcastMacaddress[MAC_ADDR_SIZE],gwyIpv6[IPv6_ADDR_SIZE],interface[IPv4_ADDR_SIZE],accountId[ACCOUNTID_SIZE],uUid[256];
+char clientIp[IPv4_ADDR_SIZE],bcastMacaddress[MAC_ADDR_SIZE],gwyIpv6[IPv6_ADDR_SIZE],interface[IPv4_ADDR_SIZE],uUid[256];
+static char accountId[ACCOUNTID_SIZE];
+
 GString *bcastmacaddress,*serial_num,*recv_id;
 GUPnPContext *server_upnpContext,*server_upnpContextDeviceProtect;
 void free_server_memory();
