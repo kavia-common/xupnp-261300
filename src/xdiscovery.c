@@ -160,7 +160,7 @@ unsigned short dp_hashindex (long ipaddr)
     // Fold the ip address to get a 9 bit hansh index
     ret =(ipaddr & 0x3FF) + ((ipaddr >> 10)&0x3FF) + ((ipaddr >> 20)&0x3FF) 
                                                    + ((ipaddr >> 30) & 0x3FF);
-    ret = ((ret & 0x3FF) + ((ret >> 10)&0x3FF)) &0x3FF;
+    ret = ((ret & 0x3FF) + ((ret >> 10) && 0x3FF)) &0x3FF;
     if (ret) 
        ret = ret-1;
     return(ret);
@@ -356,7 +356,7 @@ dp_wlist_ss_t dpnode_insert(long ipaddr, char *macaddr)
              g_message("dpnode_insert:collsion ip:%lu mac:%s hash index %d\n",ipaddr, macaddr, index);
              dp_wlist[pindex].ofb_index = index;  
              dp_wlist[index].ipaddr = ipaddr;
-             strncpy(dp_wlist[index].macaddr, macaddr,sizeof(dp_wlist[index].macaddr) - 1);
+             strncpy(dp_wlist[index].macaddr, macaddr, MAC_ADDRESS_SIZE);
              dp_wlist[index].ofb_index = 0;
           }
        }
@@ -366,7 +366,7 @@ dp_wlist_ss_t dpnode_insert(long ipaddr, char *macaddr)
              index = dp_hashindex (ipaddr);
              g_message("dpnode_insert:new ip:%lu mac:%s hash index %d\n",ipaddr, macaddr, index);
              dp_wlist[index].ipaddr = ipaddr;
-             strncpy(dp_wlist[index].macaddr, macaddr,sizeof(dp_wlist[index].macaddr) - 1);
+             strncpy(dp_wlist[index].macaddr, macaddr,MAC_ADDRESS_SIZE);
              dp_wlist[index].ofb_index = 0;
        }
         
@@ -377,7 +377,7 @@ dp_wlist_ss_t dpnode_insert(long ipaddr, char *macaddr)
        {
              g_message("dpnode_insert:mac update ip:%lu mac:%s hash index %d\n",ipaddr, macaddr, index);
              // update mac address
-             strncpy(dp_wlist[index].macaddr, macaddr,sizeof(dp_wlist[index].macaddr) - 1);
+             strncpy(dp_wlist[index].macaddr, macaddr,MAC_ADDRESS_SIZE);
        }
        else {
           ret = DP_WLIST_ERROR;
@@ -1213,7 +1213,6 @@ device_proxy_available_cb (GUPnPControlPoint *cp, GUPnPDeviceProxy *dproxy)
     {
        deviceAddNo--;
        g_message("Unable to get the services, sproxy null. returning");
-       g_free(gwydata);
        return;
     }
     if (sno != NULL)
@@ -1295,7 +1294,6 @@ device_proxy_available_cb (GUPnPControlPoint *cp, GUPnPDeviceProxy *dproxy)
 //    {
 //          g_message("Not able to get the device mutex lock");
 //    }
-    g_free(gwydata);
 }
 
 static void
@@ -1391,7 +1389,6 @@ device_proxy_available_cb_client (GUPnPControlPoint *cp, GUPnPDeviceProxy *dprox
     g_free(sno);
     deviceAddNo--;
     g_message("Exting from Device_proxy_available_cb client deviceAddNo = %u",deviceAddNo);
-    g_free(gwydata);
 
 }
 
@@ -1574,7 +1571,6 @@ device_proxy_available_cb_gw (GUPnPControlPoint *cp, GUPnPDeviceProxy *dproxy)
     deviceAddNo--;
     g_message("Discovered a XG device");
     g_message("Exting from device_proxy_available_cb_gateway deviceAddNo = %u",deviceAddNo);
-    g_free(gwydata);
 }
 
 static void
@@ -1719,7 +1715,6 @@ device_proxy_available_cb_bgw (GUPnPControlPoint *cp, GUPnPDeviceProxy *dproxy)
     deviceAddNo--;
     g_message("Discovered a XB device");
     g_message("Exting from device_proxy_available_cb_broadband deviceAddNo = %u",deviceAddNo);
-    g_free(gwydata);
 }
 
 int main(int argc, char *argv[])
@@ -2658,7 +2653,8 @@ gboolean process_gw_services_gateway_config(GUPnPServiceProxy *sproxy, GwyDevice
     if ( processStringRequest(sproxy, "GetIPSubNet", "IPSubNet" , &temp, FALSE))
     {
         g_string_assign(gwData->ipSubNet, temp);
-        addRouteToMocaBridge(temp);
+        if(temp && strlen(temp))
+            addRouteToMocaBridge(temp);
         g_free(temp);
     }
 
@@ -3370,7 +3366,7 @@ gboolean sendDiscoveryResult(const char* outfilename)
     // isMediaClientConnected is unused if BROADBAND is not defined.
     (void)(isMediaClientConnected);
 #endif
-    g_string_free(logDevicesList,TRUE);
+
     return TRUE;
 }
 
@@ -3845,7 +3841,8 @@ static void on_last_change (GUPnPServiceProxy *sproxy, const char  *variable_nam
                     {
                         bUpdateDiscoveryResult=TRUE;
                         g_string_assign(gwdata->ipSubNet, updated_value);
-                        addRouteToMocaBridge((char*)updated_value);
+                        if(updated_value && strlen(updated_value))
+                            addRouteToMocaBridge((char*)updated_value);
                     }
                 }
                 //update_gwylist(gwdata);

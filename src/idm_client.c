@@ -185,7 +185,7 @@ start:
         g_message("goto start");
         goto start;
     }
-    if ( 0 == sysevent_get(fd, token, "wan-status", wan_status,sizeof(wan_status)) && '\0' != wan_status[0])
+    if ( 0 == sysevent_get(fd, token, "wan-status", wan_status,sizeof(wan_status)) && '\0' != wan_status)
     {
         if (0 == strncmp(wan_status,"stopped",strlen("stopped")))
         {
@@ -241,7 +241,7 @@ xupnp_tls_interaction_request_certificate (GTlsInteraction              *interac
        GTlsCertificate *cert;
        GError *xupnp_error = NULL;
 
-       if ((certFile[0] == '\0') || (keyFile[0] == '\0')) {
+       if ((certFile == NULL)  || (keyFile == NULL) ) {
 
           g_message(" Certificate or Key file NULL");
           return  G_TLS_INTERACTION_FAILED;
@@ -477,12 +477,12 @@ void* stop_discovery_process()
 gboolean delete_gwyitem(const char* serial_num)
 {
     //look if the item exists
-    g_mutex_lock(mutex);
     GList* lstXdev = g_list_find_custom (xdevlist, serial_num, (GCompareFunc)g_list_find_sno);
     //if item exists delete the item
     if (lstXdev)
     {
         GwyDeviceData *gwydata = lstXdev->data;
+        g_mutex_lock(mutex);
         xdevlist = g_list_remove_link(xdevlist, lstXdev);
         if(gwydata)
         {
@@ -516,7 +516,6 @@ gboolean delete_gwyitem(const char* serial_num)
     {
         g_message("Device %s to be removed not in the discovered device list", serial_num);
     }
-    g_mutex_unlock(mutex);
     return FALSE;
 }
 
@@ -555,9 +554,7 @@ device_proxy_available_cb_bgw (GUPnPControlPoint *cp, GUPnPDeviceProxy *dproxy)
         return;
     }
     gchar* sno = gupnp_device_info_get_serial_number (GUPNP_DEVICE_INFO (dproxy));
-    g_mutex_lock(mutex);
     GList* xdevlistitem = g_list_find_custom(xdevlist,sno,(GCompareFunc)g_list_find_sno);
-    g_mutex_unlock(mutex);
     if(xdevlistitem!=NULL)
     {
         deviceAddNo--;
@@ -589,21 +586,21 @@ device_proxy_available_cb_bgw (GUPnPControlPoint *cp, GUPnPDeviceProxy *dproxy)
                     if ( processStringRequest((GUPnPServiceProxy *)gwydata->sproxy_i, "GetClientIP", "ClientIP" , &temp, FALSE))
                     {
                         g_string_assign(gwydata->clientip, temp);
-                        strncpy(di.Ipv4,gwydata->clientip->str,sizeof(di.Ipv4) - 1);
+                        strncpy(di.Ipv4,gwydata->clientip->str,IPv4_ADDR_SIZE);
                         g_message("clientIP=%s",di.Ipv4);
                         g_free(temp);
                     }
                     if ( processStringRequest((GUPnPServiceProxy *)gwydata->sproxy_i, "GetBcastMacAddress", "BcastMacAddress" , &temp, FALSE))
                     {
                         g_string_assign(gwydata->bcastmacaddress, temp);
-                        strncpy(di.mac,gwydata->bcastmacaddress->str,sizeof(di.mac) - 1);
+                        strncpy(di.mac,gwydata->bcastmacaddress->str,MAC_ADDR_SIZE);
                         g_message("BcastMacAddress=%s",di.mac);
                         g_free(temp);
                     }
                     if ( processStringRequest((GUPnPServiceProxy *)gwydata->sproxy_i, "GetGatewayIPv6", "GatewayIPv6" , &temp, FALSE))
                     {
                         g_string_assign(gwydata->gwyipv6,temp);
-                        strncpy(di.Ipv6,gwydata->gwyipv6->str,sizeof(di.Ipv6) - 1);
+                        strncpy(di.Ipv6,gwydata->gwyipv6->str,IPv6_ADDR_SIZE);
                         g_message("GatewayIPv6=%s",di.Ipv6);
                         g_free(temp);
                     }
@@ -756,7 +753,6 @@ static void device_proxy_available_cb (GUPnPControlPoint *cp, GUPnPDeviceProxy *
 void remove_entries_in_list()
 {
     g_message("%s:%d Entered.",__FUNCTION__,__LINE__);
-    g_mutex_lock(mutex);
     if (g_list_length(xdevlist) > 0)
     {
         GList *element = NULL;
@@ -764,6 +760,7 @@ void remove_entries_in_list()
         while(element)
         {
             GwyDeviceData *gwydata = element->data;
+            g_mutex_lock(mutex);
             xdevlist = g_list_remove_link(xdevlist,element);
             g_message("%s:%d Deleting %s from the list",__FUNCTION__,__LINE__,gwydata->bcastmacaddress->str);
             g_string_free(gwydata->serial_num, TRUE);
@@ -780,10 +777,10 @@ void remove_entries_in_list()
                 g_clear_object(&(gwydata->sproxy_i));
             }
             g_free(gwydata);
+            g_mutex_unlock(mutex);
             element = g_list_next(element);
         }
     }
-    g_mutex_unlock(mutex);
 }
 
 /* This API is called by IDM to update flag to inform the stop_discovery_process() to quit main loop 
@@ -800,12 +797,7 @@ int stop_discovery()
 void start_discovery(discovery_config_t* dc_obj,int (*func_callback)(device_info_t*,uint,uint))
 {
     int rvalue=0;
-    if (dc_obj == NULL)
-    {
-        g_message("dc_obj is NULL. Unable to proceed");
-        return;
-    }
-    if((dc_obj->interface[0]) == '\0'||(dc_obj->port)==0||(dc_obj->discovery_interval)==0||(dc_obj->loss_detection_window)==0)
+    if(!(dc_obj->interface)||(dc_obj->port)==0||(dc_obj->discovery_interval)==0||(dc_obj->loss_detection_window)==0)
     {
         g_message("some of mandatory values are missing");
         g_message("interface=%s port=%d discovery_interval=%d loss_detection_window=%d\n", dc_obj->interface, dc_obj->port, dc_obj->discovery_interval, dc_obj->loss_detection_window);
