@@ -165,6 +165,7 @@ typedef struct
 {
     gchar *discIf,*gwIf;
     gchar *gwSetupFile,*logFile,*outputJsonFile,*disCertFile, *disCertPath, *disKeyFile, *disKeyPath;
+    gchar *disSeCertFile, *disPassCodeFile, *disSeCAFile;
     gboolean enableGwSetup;
     gint GwPriority;
 } ConfSettings;

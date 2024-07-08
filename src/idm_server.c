@@ -62,6 +62,9 @@ int check_file_presence();
 extern char certFile[SSL_FILE_LEN];
 extern char keyFile[SSL_FILE_LEN];
 extern char caFile[SSL_FILE_LEN];
+#ifdef ENABLE_HW_CERT_USAGE
+extern char se_cert_p12[SSL_FILE_LEN];
+#endif
 
 BOOL check_empty_idm(char *str)
 {
@@ -300,9 +303,15 @@ int idm_server_start(char* Interface, char * base_mac)
     getipaddress((const char *)interface,gwyIpv6,TRUE);
     strcpy_s(bcastMacaddress, MAC_ADDR_SIZE, base_mac);
 #ifndef IDM_DEBUG
+#ifndef ENABLE_HW_CERT_USAGE
     g_message("%s cert file=%s  key file = %s", __FUNCTION__, certFile, keyFile);
     if((access(certFile,F_OK ) == 0) && (access(keyFile,F_OK ) == 0) && (access(caFile,F_OK ) == 0))
     {
+#else
+    if (((access(se_cert_p12, F_OK) == 0) || ((access(certFile,F_OK ) == 0) && (access(keyFile,F_OK ) == 0)))
+            && (access(caFile, F_OK ) == 0))
+    {
+#endif
         const char* struuid_dp=g_strconcat("uuid:", g_strstrip(bcastMacaddress),NULL);
         int result = updatexmldata("/etc/xupnp/IDM_DP.xml",struuid_dp,serial_num->str);
         if (!result)
@@ -310,9 +319,35 @@ int idm_server_start(char* Interface, char * base_mac)
             fprintf(stderr,"Failed to open the device xml file /etc/xupnp/IDM_DP.xml\n");
         }
 #ifndef GUPNP_1_2
+#ifndef ENABLE_HW_CERT_USAGE
         server_upnpContextDeviceProtect = gupnp_context_new_s ( NULL,interface,DEVICE_PROTECTION_CONTEXT_PORT,certFile,keyFile, &error);
 #else
+        if(access(se_cert_p12, F_OK) == 0)
+        {
+            g_message("IDM Server: SE HW certificate is available. Creating device protect without extracted files");
+            server_upnpContextDeviceProtect = gupnp_context_new_s ( NULL,interface,DEVICE_PROTECTION_CONTEXT_PORT,NULL,NULL, &error);
+        }
+        else
+        {
+            g_message("IDM Server: SE HW certificate is not available. Creating device protect with extracted files");
+            server_upnpContextDeviceProtect = gupnp_context_new_s ( NULL,interface,DEVICE_PROTECTION_CONTEXT_PORT,certFile,keyFile, &error);
+        }
+#endif
+#else
+#ifndef ENABLE_HW_CERT_USAGE
         server_upnpContextDeviceProtect = gupnp_context_new_s ( interface,DEVICE_PROTECTION_CONTEXT_PORT,certFile,keyFile, &error);
+#else
+        if(access(se_cert_p12, F_OK) == 0)
+        {
+            g_message("IDM Server: SE HW certificate is available. Creating device protect without extracted files");
+            server_upnpContextDeviceProtect = gupnp_context_new_s ( interface,DEVICE_PROTECTION_CONTEXT_PORT,NULL,NULL, &error);
+        }
+        else 
+        {
+            g_message("IDM Server: SE HW certificate is not available. Creating device protect with extracted files");
+            server_upnpContextDeviceProtect = gupnp_context_new_s ( interface,DEVICE_PROTECTION_CONTEXT_PORT,certFile,keyFile, &error);
+        }
+#endif
 #endif
         g_message("created new upnpContext");
         if (error)
@@ -326,7 +361,8 @@ int idm_server_start(char* Interface, char * base_mac)
         {
             gupnp_context_set_subscription_timeout(server_upnpContextDeviceProtect, 0);
             // Set TLS config params here.
-            gupnp_context_set_tls_params(server_upnpContextDeviceProtect,caFile,keyFile, NULL);
+            g_message("%s setting CA cert : %s", __FUNCTION__, caFile);
+            gupnp_context_set_tls_params(server_upnpContextDeviceProtect,caFile,NULL, NULL);
 #ifndef GUPNP_1_2
             dev = gupnp_root_device_new (server_upnpContextDeviceProtect, "/etc/xupnp/IDM_DP.xml", "/etc/xupnp/");
 #else

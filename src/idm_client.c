@@ -56,6 +56,9 @@
 #endif
 #include <libsoup/soup.h>
 #include <idm_client.h>
+#ifdef ENABLE_HW_CERT_USAGE
+#include "rdkconfig.h"
+#endif
 #define CLIENT_CONTEXT_PORT 50767
 #define IDM_CLIENT_DEVICE "urn:schemas-upnp-org:device:IDM:1"
 #define IDM_SERVICE "urn:schemas-upnp-org:service:X1IDM:1"
@@ -64,6 +67,12 @@
 #define IDM_CERT_FILE "/tmp/idm_xpki_cert"
 #define IDM_KEY_FILE "/tmp/idm_xpki_key"
 #define IDM_CA_FILE "/tmp/idm_UPnP_CA"
+
+#ifdef ENABLE_HW_CERT_USAGE
+char se_cert_p12[128];
+char se_cert_conf_file[128];
+#endif
+
 static int fd = -1;
 static gboolean idm_upnp_init_status = FALSE;
 static char accountId[ACCOUNTID_SIZE];
@@ -241,14 +250,69 @@ xupnp_tls_interaction_request_certificate (GTlsInteraction              *interac
                                          GCancellable                 *cancellable,
                                          GError                      **error)
 {
-       GTlsCertificate *cert;
-       GError *xupnp_error = NULL;
+    GTlsCertificate *cert = NULL;
+    GError *xupnp_error = NULL;
+    //ENABLE_HW_CERT_USAGE will be defined through disto feature flag check from OEM
+#ifdef ENABLE_HW_CERT_USAGE
+    uint8_t *pass_phrase = NULL;
+    size_t pass_size = 0;
+    size_t len = 0;
 
-       if ((certFile == NULL)  || (keyFile == NULL) ) {
+    if( (access(se_cert_p12, F_OK) == -1) && (access(certFile, F_OK) != -1) )
+    {
+        v_secure_system("ln -sf %s %s",certFile, se_cert_p12);
+    }
 
-          g_message(" Certificate or Key file NULL");
-          return  G_TLS_INTERACTION_FAILED;
-       }
+    if(access(se_cert_p12, F_OK) != -1)
+    {
+        g_message("Getting passcode\n");
+
+        if(rdkconfig_get(&pass_phrase, &pass_size, se_cert_conf_file) == RDKCONFIG_FAIL)
+        {
+            g_message("Error in getting passcode\n");
+        }
+        else
+        {
+            len = strcspn(pass_phrase, "\n");
+            pass_phrase[len] = '\0';
+            g_message("Passcode decoded successfully\n");
+        }
+
+        g_message(" Using SE certificate with pass code \n");
+
+        cert = g_tls_certificate_new_from_file_with_password(se_cert_p12, pass_phrase, &xupnp_error);
+        if(cert)
+        {
+            g_message(" Successfully generated g_tls cert from SE certificate\n");
+        }
+        else
+        {
+            g_message(" Failed to generate g_tls cert from SE certificate\n");
+            if(xupnp_error)
+            {
+                g_message(" %s\n",xupnp_error->message);
+            }
+            g_error_free (xupnp_error);
+            if(pass_phrase != NULL)
+            {
+                g_message(" Freeing pass phrase ");
+                rdkconfig_free(&pass_phrase, pass_size);
+            }
+            return  G_TLS_INTERACTION_FAILED;
+        }
+        if(pass_phrase != NULL)
+        {
+            g_message(" Freeing pass phrase ");
+            rdkconfig_free(&pass_phrase, pass_size);
+        }
+    }
+    else // cannot access HW cert. Fallback to normal cert
+    {
+        if ((certFile[0] == '\0') || (keyFile[0] == '\0')) {
+
+            g_message(" Certificate or Key file NULL");
+            return  G_TLS_INTERACTION_FAILED;
+        }
 
         if((access(certFile,F_OK ) != 0) || (access(keyFile,F_OK ) != 0)) {
 
@@ -265,16 +329,55 @@ xupnp_tls_interaction_request_certificate (GTlsInteraction              *interac
 
           if(xupnp_error != NULL) {
           
+                g_message("Failure reason for certificate creation: %s\n", xupnp_error->message );
+                g_clear_error(&xupnp_error);
+            }
+            return  G_TLS_INTERACTION_FAILED;
+        }
+
+    }
+#else
+    // Normal certificate
+    if ((certFile[0] == '\0') || (keyFile[0] == '\0')) {
+
+        g_message(" Certificate or Key file NULL");
+        return  G_TLS_INTERACTION_FAILED;
+    }
+
+    if((access(certFile,F_OK ) != 0) || (access(keyFile,F_OK ) != 0)) {
+
+        g_message(" Certificate or Key file does not exist");
+        return  G_TLS_INTERACTION_FAILED;
+    }
+
+    cert = g_tls_certificate_new_from_files (certFile,
+            keyFile,
+            &xupnp_error);
+    if(cert == NULL) {
+
+        g_message("Certificate creation failed from cert and key files");
+
+        if(xupnp_error != NULL) {
             g_message("Failure reason for certificate creation: %s\n", xupnp_error->message );
             g_clear_error(&xupnp_error);
           }
           return  G_TLS_INTERACTION_FAILED;
        }
 
-       g_tls_connection_set_certificate (connection, cert);
-       g_object_unref (cert);
+#endif
+    if(xupnp_error)
+    {
+        g_assert_no_error (xupnp_error);
+        g_error_free (xupnp_error);
+    }
 
-       return G_TLS_INTERACTION_HANDLED;
+    if(cert)
+    {
+        g_tls_connection_set_certificate (connection, cert);
+        g_object_unref (cert);
+        return G_TLS_INTERACTION_HANDLED;
+    }
+    return  G_TLS_INTERACTION_FAILED;
 }
 
 static void
@@ -832,13 +935,56 @@ void start_discovery(discovery_config_t* dc_obj,int (*func_callback)(device_info
     g_message("%s:Account ID complete.AccountId = %s", __FUNCTION__, accountId);
 #endif
 #ifndef IDM_DEBUG
+#ifndef ENABLE_HW_CERT_USAGE
     memset(caFile, 0 , sizeof(caFile));
     memset(certFile, 0 , sizeof(certFile));
     memset(keyFile, 0 , sizeof(keyFile));
     strncpy(caFile, dc_obj->sslCA, sizeof(caFile) -1);
     strncpy(certFile, dc_obj->sslCert, sizeof(certFile) -1);
     strncpy(keyFile, dc_obj->sslKey, sizeof(keyFile) -1);
-    g_message("cert file=%s  key file = %s",certFile,keyFile);
+#else
+    memset(certFile, 0 , sizeof(certFile));
+    strncpy(certFile, dc_obj->sslSeCert, sizeof(certFile) -1);
+    strncpy(se_cert_conf_file, dc_obj->sslPassCodeFile, sizeof(se_cert_conf_file) -1);
+    memset(caFile, 0 , sizeof(caFile));
+    strncpy(caFile, dc_obj->sslSeCAFile, sizeof(caFile) -1);
+    if(access(certFile, F_OK ) == 0)
+    {
+        // form .p12 file name from .pk12
+        char tmp[128] = { 0 }, *token = NULL;
+        strncpy(tmp, certFile, sizeof(tmp) - 1);
+        token = strtok(tmp, ".");
+        if(token != NULL)
+        {
+            strncpy(se_cert_p12, token, sizeof(se_cert_p12) - 1);
+            strncat(se_cert_p12, ".p12", sizeof(se_cert_p12) - 1);
+        }
+        memset(tmp, 0, sizeof(tmp));
+        if(access(se_cert_p12, F_OK ) == -1)
+        {
+            v_secure_system("ln -sf %s %s", certFile, se_cert_p12);
+            if(access(se_cert_p12, F_OK ) == -1)
+            {
+                g_message("Cannot create p12 cert file");
+            }
+            else
+            {
+                g_message("successfully created p12 cert file");
+            }
+        }
+    }
+    else
+    {
+        memset(caFile, 0 , sizeof(caFile));
+        memset(certFile, 0 , sizeof(certFile));
+        memset(keyFile, 0 , sizeof(keyFile));
+        strncpy(caFile, dc_obj->sslCA, sizeof(caFile) -1);
+        strncpy(certFile, dc_obj->sslCert, sizeof(certFile) -1);
+        strncpy(keyFile, dc_obj->sslKey, sizeof(keyFile) -1);
+        g_message("SE HW certificate is not accessible.");
+
+    }
+#endif
 #endif
     rvalue=idm_server_start(dc_obj->interface, dc_obj->base_mac);
     if(rvalue==1)
@@ -849,12 +995,44 @@ void start_discovery(discovery_config_t* dc_obj,int (*func_callback)(device_info
     mutex = g_mutex_new ();
 #ifndef IDM_DEBUG
     GTlsInteraction *xupnp_tlsinteraction= NULL;
+#ifndef ENABLE_HW_CERT_USAGE
     if((access(certFile,F_OK ) == 0) && (access(keyFile,F_OK ) == 0) && (access(caFile,F_OK ) == 0))
     {
+#else
+    if (((access(se_cert_p12, F_OK) == 0) || ((access(certFile,F_OK ) == 0) && (access(keyFile,F_OK ) == 0)))
+            && (access(caFile, F_OK ) == 0)) 
+    {
+#endif
 #ifndef GUPNP_1_2
+#ifndef ENABLE_HW_CERT_USAGE
         upnpContextDeviceProtect = gupnp_context_new_s ( NULL,  dc_obj->interface, dc_obj->port,certFile,keyFile, &error);
 #else
+        if(access(se_cert_p12, F_OK) == 0)
+        {
+            g_message("IDM Client: SE HW certificate is available. Creating device protect without extracted files");
+            upnpContextDeviceProtect = gupnp_context_new_s ( NULL,  dc_obj->interface, dc_obj->port,NULL,NULL, &error);
+        }
+        else
+        {
+            g_message("IDM Client: SE HW certificate is not available. Creating device protect with extracted files");
+            upnpContextDeviceProtect = gupnp_context_new_s ( NULL,  dc_obj->interface, dc_obj->port,certFile,keyFile, &error);
+        }
+#endif
+#else
+#ifndef ENABLE_HW_CERT_USAGE
         upnpContextDeviceProtect = gupnp_context_new_s (dc_obj->interface, dc_obj->port,certFile,keyFile, &error);
+#else
+        if(access(se_cert_p12, F_OK) == 0)
+        {
+            g_message("IDM Client: SE HW certificate is available. Creating device protect without extracted files");
+            upnpContextDeviceProtect = gupnp_context_new_s (dc_obj->interface, dc_obj->port,NULL,NULL, &error);
+        }
+        else
+        {
+            g_message("IDM Client: SE HW certificate is not available. Creating device protect with extracted files");
+            upnpContextDeviceProtect = gupnp_context_new_s (dc_obj->interface, dc_obj->port,certFile,keyFile, &error);
+        }
+#endif
 #endif
         if (error) {
             g_printerr ("%s:%d Error creating the Device Protection Broadcast context: %s\n",
@@ -869,7 +1047,8 @@ void start_discovery(discovery_config_t* dc_obj,int (*func_callback)(device_info
             xupnp_tlsinteraction = g_object_new (xupnp_tls_interaction_get_type (), NULL);
             g_message("tls interaction object created");
             // Set TLS config params here.
-            gupnp_context_set_tls_params(upnpContextDeviceProtect,caFile,keyFile, xupnp_tlsinteraction);
+            g_message("Setting CA file %s", caFile);
+            gupnp_context_set_tls_params(upnpContextDeviceProtect,caFile,NULL, xupnp_tlsinteraction);
             if(idm_upnp_init_status == FALSE) //Start event_handle_thread only for first time.
             {
                 pthread_t event_handle_thread;

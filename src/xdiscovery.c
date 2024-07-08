@@ -71,7 +71,9 @@ gboolean partialDiscovery=FALSE;
 #ifdef GUPNP_GENERIC_MEDIA_RENDERER
 #include "mediabrowser_private.h"
 #endif //GUPNP_GENERIC_MEDIA_RENDERER
-
+#ifdef ENABLE_HW_CERT_USAGE
+#include "rdkconfig.h"
+#endif
 #define OUTPLAYURL_SIZE 180 //current max size of playbackurl with ocap locator is 145 adding few more just to accomdate future increase in receiver id or ipv6.
 
 #define DEVICE_PROTECTION_CONTEXT_PORT  50760
@@ -92,6 +94,11 @@ static int rfc_enabled ;
 
 #ifdef BROADBAND
 #define WEBGUI_VIDEO_ANAL_FILE       "/tmp/videoanalytic_started"
+#ifdef ENABLE_HW_CERT_USAGE
+char se_cert_p12[128] ;
+char *se_cert_pk12 = NULL;
+char *se_cert_conf_file = NULL;
+#endif
 #endif
 
 static GMainLoop *main_loop;
@@ -113,7 +120,11 @@ errno_t strcmp_s(const char * d,int max ,const char * src,int *r)
 #endif
 char *cert_File=NULL;
 char *key_File=NULL;
+#ifdef ENABLE_HW_CERT_USAGE
+char *ca_File = NULL;
+#else
 char *ca_File="/tmp/UPnP_CA";
+#endif
 char accountId[ACCOUNTID_SIZE]={'\0',};
 
 #ifdef BROADBAND
@@ -465,24 +476,102 @@ xupnp_tls_interaction_request_certificate (GTlsInteraction              *interac
                                          GCancellable                 *cancellable,
                                          GError                      **error)
 {
-       GTlsCertificate *cert;
-       GError *xupnp_error = NULL;
+    GTlsCertificate *cert = NULL;
+    GError *xupnp_error = NULL;
+#ifdef BROADBAND
+//ENABLE_HW_CERT_USAGE will be defined through disto feature flag check from OEM
+#ifdef ENABLE_HW_CERT_USAGE
+    uint8_t *pass_phrase = NULL;
+    size_t pass_size = 0;
+    size_t len = 0;
 
-       if ((cert_File == NULL)  || (key_File == NULL) ) {
-          
-          g_message(" Certificate or Key file NULL");
-          return  G_TLS_INTERACTION_FAILED;
-       }
+    g_message("%s Checking SE certificate\n", __FUNCTION__);
+    if(access(se_cert_p12, F_OK) != -1)
+    {
+        g_message("Getting passcode\n");
 
-       cert = g_tls_certificate_new_from_files (cert_File,
-                                                key_File,
-                                                &xupnp_error);
-       g_assert_no_error (xupnp_error);
+        if(rdkconfig_get(&pass_phrase, &pass_size, se_cert_conf_file) == RDKCONFIG_FAIL)
+        {
+            g_message("Error in getting passcode\n");
+        }
+        else
+        {
+            len = strcspn(pass_phrase, "\n");
+            pass_phrase[len] = '\0';
+            g_message("Passcode decoded successfully\n");
+        }
 
-       g_tls_connection_set_certificate (connection, cert);
-       g_object_unref (cert);
+        g_message(" Using SE certificate \n");
 
-       return G_TLS_INTERACTION_HANDLED;
+        cert = g_tls_certificate_new_from_file_with_password(se_cert_p12, pass_phrase, &xupnp_error);
+        if(cert)
+        {
+            g_message(" Successfully generated g_tls cert from SE certificate\n");
+        }
+        else
+        {
+            g_message(" Failed to generate g_tls cert from SE certificate\n");
+            if(xupnp_error)
+            {
+                g_message(" %s\n",xupnp_error->message);
+            }
+
+            g_error_free (xupnp_error);
+
+            if(pass_phrase != NULL)
+            {
+                g_message(" Freeing pass phrase ");
+                rdkconfig_free(&pass_phrase, pass_size);
+            }
+
+            return  G_TLS_INTERACTION_FAILED;
+        }
+        if(pass_phrase != NULL)
+        {
+            g_message(" Freeing pass phrase ");
+            rdkconfig_free(&pass_phrase, pass_size);
+        }
+    }
+    else // cannot access HW cert. Fallback to normal cert
+    {
+        g_message(" Error: SE HW certificate is not accessible. Using extracted cert and key files\n");
+        g_message(" Error: cert file: %s,  key file:%s\n",cert_File, key_File);
+        if ((cert_File == NULL)  || (key_File == NULL) ) 
+        {
+            g_message(" Certificate or Key file NULL");
+            return  G_TLS_INTERACTION_FAILED;
+        }
+        cert = g_tls_certificate_new_from_files (cert_File,
+                key_File,
+                &xupnp_error);
+    }
+#endif // HW cert
+#else 
+//video
+    if ((cert_File == NULL)  || (key_File == NULL) ) 
+    {
+        g_message(" Certificate or Key file NULL");
+        return  G_TLS_INTERACTION_FAILED;
+    }
+    cert = g_tls_certificate_new_from_files (cert_File,
+            key_File,
+            &xupnp_error);
+
+#endif
+
+    if(xupnp_error)
+    {
+        g_assert_no_error (xupnp_error);
+        g_error_free (xupnp_error);
+    }
+
+    if(cert)
+    {
+        g_tls_connection_set_certificate (connection, cert);
+        g_object_unref (cert);
+        return G_TLS_INTERACTION_HANDLED;
+    }
+    return  G_TLS_INTERACTION_FAILED;
 }
 
 static void
@@ -1910,6 +1999,7 @@ int main(int argc, char *argv[])
             g_message("Using xPKI certs for handshaking");
         }
 #endif
+#ifndef ENABLE_HW_CERT_USAGE
         if ( ( cert_File == NULL ) && (key_File == NULL )){
             if (g_path_is_absolute (disConf->disCertFile)) {
                 cert_File= g_strdup (disConf->disCertFile);
@@ -1924,13 +2014,101 @@ int main(int argc, char *argv[])
                 key_File = g_build_filename (disConf->disKeyPath, disConf->disKeyFile, NULL);
             }
         }
+#else        
+    if (g_path_is_absolute (disConf->disSeCertFile)) {
+
+        g_message("Getting SE certificate from configuration");
+        se_cert_pk12 = g_strdup (disConf->disSeCertFile);
+    }
+
+    if (g_path_is_absolute (disConf->disPassCodeFile)) {
+        se_cert_conf_file = g_strdup (disConf->disPassCodeFile);
+    }
+
+    if (g_path_is_absolute (disConf->disSeCAFile)) {
+        ca_File = g_strdup (disConf->disSeCAFile);
+    }
+    if(g_file_test(se_cert_pk12, G_FILE_TEST_EXISTS))
+    {
+        // form .p12 certificate
+        char tmp[128] = { 0 }, *token = NULL;
+        strncpy(tmp, se_cert_pk12, sizeof(tmp) - 1);
+        token = strtok(tmp, ".");
+        if(token != NULL)
+        {
+            strncpy(se_cert_p12, token , sizeof(se_cert_p12) - 1);
+            strncat(se_cert_p12, ".p12", sizeof(se_cert_p12) -1);
+        }
+        g_message("Forming p12 certificate...");
+        v_secure_system("ln -sf %s %s",se_cert_pk12, se_cert_p12);
+    }
+    else
+    {
+	g_message("SE HW certificate is not accessible. Using cert file %s", cert_File);
+        // use extracted cert ,key, and CA files
+        if ( ( cert_File == NULL ) && (key_File == NULL )){
+            if (g_path_is_absolute (disConf->disCertFile)) {
+                cert_File= g_strdup (disConf->disCertFile);
+            }
+            else {
+                cert_File = g_build_filename (disConf->disCertPath, disConf->disCertFile, NULL);
+            }
+            if (g_path_is_absolute (disConf->disKeyFile)) {
+                key_File= g_strdup (disConf->disKeyFile);
+            }
+            else {
+                key_File = g_build_filename (disConf->disKeyPath, disConf->disKeyFile, NULL);
+            }
+        }
+        if(ca_File) {
+            g_free(ca_File);
+            ca_File  = NULL;
+        }
+        ca_File = "/tmp/UPnP_CA";
+    }
+#endif
+
+#ifndef ENABLE_HW_CERT_USAGE
         if (((cert_File != NULL) && (key_File !=NULL)) && ((g_file_test(cert_File, G_FILE_TEST_EXISTS)) && (g_file_test(key_File, G_FILE_TEST_EXISTS)) 
-                    && (g_file_test(ca_File, G_FILE_TEST_EXISTS)))) { 
+                    && (g_file_test(ca_File, G_FILE_TEST_EXISTS)))) 
+        {
+#else
+    if (((g_file_test(se_cert_p12, G_FILE_TEST_EXISTS)) || (((cert_File != NULL) && (key_File !=NULL) 
+                    && (g_file_test(cert_File, G_FILE_TEST_EXISTS)) && (g_file_test(key_File, G_FILE_TEST_EXISTS))))) 
+                    && (g_file_test(ca_File, G_FILE_TEST_EXISTS)) )
+    {
+#endif 
 
 #ifndef GUPNP_1_2
+#ifndef ENABLE_HW_CERT_USAGE
             upnpContextDeviceProtect = gupnp_context_new_s ( NULL,  disConf->discIf, DEVICE_PROTECTION_CONTEXT_PORT, cert_File, key_File, &error);
 #else
+            if(access(se_cert_p12, F_OK) == 0)
+            {
+                 g_message("SE HW certificate is available. Creating device protect without extracted files");
+                upnpContextDeviceProtect = gupnp_context_new_s ( NULL,  disConf->discIf, DEVICE_PROTECTION_CONTEXT_PORT, NULL, NULL, &error);
+            }
+            else
+            {
+                g_message("SE HW certificate is not available. Creating device protect with extracted files");
+                upnpContextDeviceProtect = gupnp_context_new_s ( NULL,  disConf->discIf, DEVICE_PROTECTION_CONTEXT_PORT, cert_File, key_File, &error);
+            }
+#endif
+#else
+#ifndef ENABLE_HW_CERT_USAGE
             upnpContextDeviceProtect = gupnp_context_new_s ( disConf->discIf, DEVICE_PROTECTION_CONTEXT_PORT, cert_File, key_File, &error);
+#else
+            if(access(se_cert_p12, F_OK) == 0)
+            {
+                 g_message("SE HW certificate is available. Creating device protect without extracted files");
+                upnpContextDeviceProtect = gupnp_context_new_s ( disConf->discIf, DEVICE_PROTECTION_CONTEXT_PORT, NULL, NULL, &error);
+            }
+            else
+            {
+                g_message("SE HW certificate is not available. Creating device protect with extracted files");
+                upnpContextDeviceProtect = gupnp_context_new_s ( disConf->discIf, DEVICE_PROTECTION_CONTEXT_PORT, cert_File, key_File, &error);
+            }
+#endif
 #endif
             if (error) {
                 g_printerr ("Error creating the Device Protection Broadcast context: %s\n",
@@ -1955,7 +2133,8 @@ int main(int argc, char *argv[])
                 xupnp_tlsinteraction = g_object_new (xupnp_tls_interaction_get_type (), NULL);
                 g_message("tls interaction object created");
                 // Set TLS config params here.
-                gupnp_context_set_tls_params(upnpContextDeviceProtect,ca_File,key_File, xupnp_tlsinteraction);
+                g_message("Setting CA file %s", ca_File);
+                gupnp_context_set_tls_params(upnpContextDeviceProtect,ca_File,NULL, xupnp_tlsinteraction);
 
                 cp_client = gupnp_control_point_new(upnpContextDeviceProtect, "urn:schemas-upnp-org:device:X1Renderer:1");
                 g_signal_connect (cp_client,"device-proxy-available", G_CALLBACK (device_proxy_available_cb_client), NULL);
@@ -2029,6 +2208,17 @@ int main(int argc, char *argv[])
     if (key_File != NULL) {
        g_free(key_File);
     }
+#ifdef ENABLE_HW_CERT_USAGE
+    if(se_cert_pk12) {
+        g_free(se_cert_pk12);
+    }
+    if(se_cert_conf_file) {
+        g_free(se_cert_conf_file);
+    }
+    if(ca_File) {
+        g_free(ca_File);
+    }
+#endif
     g_object_unref (context);
     if(logoutfile)
     {
@@ -3938,6 +4128,9 @@ gboolean readconffile(const char* configfile)
            disConf->disKeyPath= g_key_file_get_string(keyfile, "DataFiles","keyPath", NULL);
            disConf->disKeyFile= g_key_file_get_string(keyfile, "DataFiles","keyFile", NULL);
         }
+        disConf->disSeCertFile= g_key_file_get_string(keyfile, "DataFiles","seCertFile", NULL);
+        disConf->disPassCodeFile= g_key_file_get_string(keyfile, "DataFiles","sePassFile", NULL);
+        disConf->disSeCAFile= g_key_file_get_string(keyfile, "DataFiles","seCAFile", NULL);
         /*
         # Enable/Disable feature flags
         enableGwSetup=TRUE
