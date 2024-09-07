@@ -856,11 +856,13 @@ get_account_id_cb (GUPnPService *service, GUPnPServiceAction *action, gpointer u
        g_warning("Client connection account ID same : %s,%s,%s,%s" , accountId,clientAccountId,clientMacAddr,clientIpAddr);
 #ifdef BROADBAND
         // add whitelist
+#if !defined (NO_MOCA_FEATURE_SUPPORT)
        g_warning("/usr/ccsp/moca/moca_whitelist_ctl.sh add %s",clientIpAddr);
        ret = v_secure_system("/usr/ccsp/moca/moca_whitelist_ctl.sh add %s", clientIpAddr);
        if(ret != 0) {
            g_warning("Failure in executing command via v_secure_system. ret:[%d] ;\n", ret);
        }
+#endif
 #endif
        gupnp_service_action_return (action);
     }
@@ -871,11 +873,13 @@ get_account_id_cb (GUPnPService *service, GUPnPServiceAction *action, gpointer u
        // Disconnect soup session TBD.
        g_warning("Client connection account ID mismatch found : %s,%s,%s,%s" , accountId,clientAccountId,clientMacAddr,clientIpAddr);
 #ifdef BROADBAND
+#if !defined (NO_MOCA_FEATURE_SUPPORT)
        g_warning("/usr/ccsp/moca/moca_whitelist_ctl.sh del %s", clientIpAddr);
        ret = v_secure_system("/usr/ccsp/moca/moca_whitelist_ctl.sh del %s", clientIpAddr);
        if(ret != 0) {
            g_warning("Failure in executing command via v_secure_system. ret:[%d] ;\n", ret);
        }
+#endif
 #endif
        //msg = gupnp_service_action_get_message(action);
        gupnp_service_action_return (action);

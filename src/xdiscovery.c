@@ -442,7 +442,7 @@ void dpnode_delete(long ipaddr, char *macaddr)
    (void)(ret); // unused variable.
 }
 #endif
-
+#if !defined (NO_MOCA_FEATURE_SUPPORT)
 static void addRouteToMocaBridge(char *subnetip)
 {
     int ret = 0;
@@ -451,6 +451,7 @@ static void addRouteToMocaBridge(char *subnetip)
         g_message("Failure in executing command via v_secure_system. ret val : %d \n", ret);
     } 
 }
+#endif
 
 static void
 xupnp_tls_interaction_init (XupnpTlsInteraction *interaction)
@@ -2409,10 +2410,12 @@ gboolean process_gw_services(GUPnPServiceProxy *sproxy, GwyDeviceData* gwData)
     //if ((gwData->isgateway == TRUE) && (gwData->isOwnGateway == FALSE))
     if (gwData->isOwnGateway == FALSE)
     {
+#if !defined (NO_MOCA_FEATURE_SUPPORT)
         if (replace_local_device_ip(gwData) == TRUE)
         {
             g_message("Replaced MocaIP for %s with localhost", gwData->serial_num->str);
         }
+#endif
     }
 #endif
     gwData->devFoundFlag = TRUE;
@@ -2654,7 +2657,9 @@ gboolean process_gw_services_gateway_config(GUPnPServiceProxy *sproxy, GwyDevice
     {
         g_string_assign(gwData->ipSubNet, temp);
         if(temp && strlen(temp))
+#if !defined (NO_MOCA_FEATURE_SUPPORT)
             addRouteToMocaBridge(temp);
+#endif
         g_free(temp);
     }
 
@@ -2733,10 +2738,12 @@ gboolean process_gw_services_qam_config(GUPnPServiceProxy *sproxy, GwyDeviceData
 #ifndef CLIENT_XCAL_SERVER
     if (gwData->isOwnGateway == FALSE)
     {
+#if !defined (NO_MOCA_FEATURE_SUPPORT)
         if (replace_local_device_ip(gwData) == TRUE)
         {
             g_message("Replaced MocaIP for %s with localhost", gwData->serial_num->str);
         }
+#endif
     }
 #endif
     g_message("Exiting from process_gw_services_qam_config ");
@@ -3780,10 +3787,12 @@ static void on_last_change (GUPnPServiceProxy *sproxy, const char  *variable_nam
                         //Check if it is local device and replace MoCA IP with 127.0.0.1
                         //if ((gwdata->isgateway == TRUE))
                         //{
+#if !defined (NO_MOCA_FEATURE_SUPPORT)
                         if (replace_local_device_ip(gwdata) == TRUE)
                         {
                             g_message("Replaced MocaIP for %s with localhost", gwdata->serial_num->str);
                         }
+#endif
                         //}
                     }
 
@@ -3842,7 +3851,9 @@ static void on_last_change (GUPnPServiceProxy *sproxy, const char  *variable_nam
                         bUpdateDiscoveryResult=TRUE;
                         g_string_assign(gwdata->ipSubNet, updated_value);
                         if(updated_value && strlen(updated_value))
+#if !defined (NO_MOCA_FEATURE_SUPPORT)
                             addRouteToMocaBridge((char*)updated_value);
+#endif
                     }
                 }
                 //update_gwylist(gwdata);

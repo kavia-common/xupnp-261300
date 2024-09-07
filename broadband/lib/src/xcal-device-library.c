@@ -505,7 +505,9 @@ gboolean readDevFile(const char *deviceFile)
         g_strfreev(tokens);
         g_free(devfilebuffer);
     }
+#if !defined (NO_MOCA_FEATURE_SUPPORT)
     g_string_printf(mocaIface,"%s",ISOLATION_IF);
+#endif
     g_string_printf(wifiIface,"%s",WIFI_IF);
     if(result == FALSE)
     {
@@ -1782,7 +1784,9 @@ BOOL xdeviceInit(char *devConfFile, char *devLogFile)
     buildversion = g_string_new(NULL);
     recvdevtype = g_string_new(NULL);
     devicetype = g_string_new(NULL);
+#if !defined (NO_MOCA_FEATURE_SUPPORT)
     mocaIface = g_string_new(NULL);
+#endif
     wifiIface = g_string_new(NULL);
     make = g_string_new(NULL);
     dataGatewayIPaddress = g_string_new(NULL);
@@ -1849,15 +1853,25 @@ BOOL xdeviceInit(char *devConfFile, char *devLogFile)
     g_message("Starting xdevice service");
     if (devConf->devPropertyFile != NULL) {
         if (readDevFile(devConf->devPropertyFile) == TRUE) {
+#if !defined (NO_MOCA_FEATURE_SUPPORT)
             g_message("Receiver Type : %s Build Version :  %s Device Type: %s moca %s wifi %s ",
                       recvdevtype->str, buildversion->str, devicetype->str, mocaIface->str,
                       wifiIface->str);
+#else
+            g_message("Receiver Type : %s Build Version :  %s Device Type: %s wifi %s \n",
+                      recvdevtype->str,buildversion->str,devicetype->str,wifiIface->str);
+#endif
         } else {
             g_message(" ERROR in getting Receiver Type : %s Build Version :  %s ",
                       recvdevtype->str, buildversion->str);
+#if !defined (NO_MOCA_FEATURE_SUPPORT)
             g_message("Receiver Type : %s Build Version :  %s Device Type: %s moca %s wifi %s ",
                       recvdevtype->str, buildversion->str, devicetype->str, mocaIface->str,
                       wifiIface->str);
+#else
+            g_message("Receiver Type : %s Build Version :  %s Device Type: %s wifi %s \n",
+                      recvdevtype->str,buildversion->str,devicetype->str,wifiIface->str);
+#endif
         }
     }
     int loop,result,assigned=0;
